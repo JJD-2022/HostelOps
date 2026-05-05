@@ -15,7 +15,7 @@ import com.example.hostelops.R
 import com.example.hostelops.auth.role.RoleSelectionActivity
 import com.example.hostelops.settings.SettingsActivity
 import com.example.hostelops.student.AnnouncementsActivity
-import com.example.hostelops.student.Complaint
+import com.example.hostelops.model.Complaint
 import com.example.hostelops.student.ComplaintAdapter
 import com.example.hostelops.student.ViewComplaintsActivity
 import com.google.android.material.imageview.ShapeableImageView
@@ -24,16 +24,24 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 
+import androidx.core.widget.addTextChangedListener
+import android.widget.*
+import androidx.appcompat.app.AlertDialog
+
 class StaffHomeActivity : AppCompatActivity() {
 
     private lateinit var auth: FirebaseAuth
     private lateinit var db: FirebaseFirestore
     private lateinit var adapter: ComplaintAdapter
-    private val complaintsList = mutableListOf<Complaint>()
+    private val allComplaints = mutableListOf<Complaint>()
+    private val filteredComplaints = mutableListOf<Complaint>()
     private lateinit var drawerLayout: DrawerLayout
     private lateinit var tvTitle: TextView
     private lateinit var navHeaderName: TextView
     private lateinit var navHeaderEmail: TextView
+    
+    private var selectedBlock: String = ""
+    private var selectedFloor: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,6 +55,9 @@ class StaffHomeActivity : AppCompatActivity() {
         val btnMenu = findViewById<ShapeableImageView>(R.id.btnMenu)
         val rvAllComplaints = findViewById<RecyclerView>(R.id.rvAllComplaints)
         val progressBar = findViewById<ProgressBar>(R.id.progressBar)
+        val filterBlock = findViewById<AutoCompleteTextView>(R.id.filterBlock)
+        val filterFloor = findViewById<EditText>(R.id.filterFloor)
+        val btnClearFilter = findViewById<ImageButton>(R.id.btnClearFilter)
         tvTitle = findViewById(R.id.tvTitle)
         val flProfile = findViewById<View>(R.id.flProfile)
 
@@ -59,6 +70,7 @@ class StaffHomeActivity : AppCompatActivity() {
         }
 
         setupUserDataListener()
+        setupFilters(filterBlock, filterFloor, btnClearFilter)
 
         navView.setNavigationItemSelectedListener { menuItem ->
             when (menuItem.itemId) {
@@ -89,10 +101,79 @@ class StaffHomeActivity : AppCompatActivity() {
         }
 
         rvAllComplaints.layoutManager = LinearLayoutManager(this)
-        adapter = ComplaintAdapter(complaintsList)
+        adapter = ComplaintAdapter(filteredComplaints) { complaint ->
+            showStatusUpdateDialog(complaint)
+        }
         rvAllComplaints.adapter = adapter
 
         fetchAllComplaints(progressBar)
+    }
+
+    private fun setupFilters(filterBlock: AutoCompleteTextView, filterFloor: EditText, btnClearFilter: ImageButton) {
+        val blocks = arrayOf("A Block", "B Block", "C Block", "D Block")
+        val blockAdapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, blocks)
+        filterBlock.setAdapter(blockAdapter)
+
+        filterBlock.setOnItemClickListener { _, _, position, _ ->
+            selectedBlock = blocks[position]
+            applyFilters()
+        }
+
+        filterFloor.addTextChangedListener {
+            selectedFloor = it.toString().trim()
+            applyFilters()
+        }
+
+        btnClearFilter.setOnClickListener {
+            filterBlock.setText("")
+            filterFloor.setText("")
+            selectedBlock = ""
+            selectedFloor = ""
+            applyFilters()
+        }
+    }
+
+    private fun applyFilters() {
+        filteredComplaints.clear()
+        allComplaints.forEach { complaint ->
+            val matchesBlock = selectedBlock.isEmpty() || complaint.block == selectedBlock
+            val matchesFloor = selectedFloor.isEmpty() || complaint.floor == selectedFloor
+            if (matchesBlock && matchesFloor) {
+                filteredComplaints.add(complaint)
+            }
+        }
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun showStatusUpdateDialog(complaint: Complaint) {
+        val options = arrayOf("NOT SEEN", "IN PROGRESS", "RESOLVED")
+        val builder = AlertDialog.Builder(this)
+        builder.setTitle("Update Status")
+        builder.setItems(options) { _, which ->
+            val newStatus = when (which) {
+                0 -> "NOT_SEEN"
+                1 -> "IN_PROGRESS"
+                2 -> "RESOLVED"
+                else -> "NOT_SEEN"
+            }
+            
+            if (newStatus == "RESOLVED") {
+                val intent = Intent(this@StaffHomeActivity, UpdateComplaintActivity::class.java)
+                intent.putExtra("complaintId", complaint.id)
+                startActivity(intent)
+            } else {
+                updateComplaintStatus(complaint.id, newStatus)
+            }
+        }
+        builder.show()
+    }
+
+    private fun updateComplaintStatus(complaintId: String, newStatus: String) {
+        db.collection("complaints").document(complaintId)
+            .update("status", newStatus)
+            .addOnSuccessListener {
+                Toast.makeText(this, "Status Updated to $newStatus", Toast.LENGTH_SHORT).show()
+            }
     }
 
     private fun setupUserDataListener() {
@@ -126,6 +207,7 @@ class StaffHomeActivity : AppCompatActivity() {
     }
 
     private fun fetchAllComplaints(progressBar: ProgressBar) {
+
         db.collection("complaints")
             .orderBy("timestamp", Query.Direction.DESCENDING)
             .addSnapshotListener { value, error ->
@@ -135,14 +217,15 @@ class StaffHomeActivity : AppCompatActivity() {
                     return@addSnapshotListener
                 }
 
-                complaintsList.clear()
+                allComplaints.clear()
                 value?.documents?.forEach { doc ->
                     val complaint = doc.toObject(Complaint::class.java)
                     if (complaint != null) {
-                        complaintsList.add(complaint)
+                        allComplaints.add(complaint)
                     }
                 }
-                adapter.notifyDataSetChanged()
+                applyFilters()
             }
     }
+
 }

@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import com.example.hostelops.R
+import com.example.hostelops.model.Complaint
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.storage.FirebaseStorage
@@ -26,6 +27,13 @@ class CreateComplaintActivity : AppCompatActivity() {
     private lateinit var llUploadPrompt: LinearLayout
     private lateinit var progressBar: ProgressBar
     
+    private lateinit var etTitle: EditText
+    private lateinit var etComplaint: EditText
+    private lateinit var etFloor: EditText
+    private lateinit var spinnerCategory: AutoCompleteTextView
+    private lateinit var spinnerBlock: AutoCompleteTextView
+    private lateinit var btnSubmit: Button
+
     private var studentRollNo: String = ""
     private var studentPhone: String = ""
     private var studentName: String = ""
@@ -38,15 +46,20 @@ class CreateComplaintActivity : AppCompatActivity() {
         db = FirebaseFirestore.getInstance()
         storage = FirebaseStorage.getInstance()
 
-        val etTitle = findViewById<EditText>(R.id.etTitle)
-        val etComplaint = findViewById<EditText>(R.id.etComplaint)
+        etTitle = findViewById(R.id.etTitle)
+        etComplaint = findViewById(R.id.etComplaint)
+        etFloor = findViewById(R.id.etFloor)
+        spinnerCategory = findViewById(R.id.spinnerCategory)
+        spinnerBlock = findViewById(R.id.spinnerBlock)
         val btnPickImage = findViewById<View>(R.id.btnPickImage)
-        val btnSubmit = findViewById<Button>(R.id.btnSubmit)
+        btnSubmit = findViewById(R.id.btnSubmit)
         val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar)
         progressBar = findViewById(R.id.progressBar)
 
         ivPreview = findViewById(R.id.ivPreview)
         llUploadPrompt = findViewById(R.id.llUploadPrompt)
+
+        setupSpinners()
 
         toolbar.setNavigationOnClickListener { finish() }
         
@@ -68,60 +81,114 @@ class CreateComplaintActivity : AppCompatActivity() {
         }
 
         btnSubmit.setOnClickListener {
-            val title = etTitle.text.toString().trim()
-            val description = etComplaint.text.toString().trim()
+            validateAndSubmit()
+        }
+    }
 
-            if (title.isEmpty() || description.isEmpty()) {
-                Toast.makeText(this, "Please fill all fields", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
+    private fun setupSpinners() {
+        val categories = arrayOf("Electrical", "Plumbing", "Carpentry", "Cleaning", "Others")
+        val blocks = arrayOf("A Block", "B Block", "C Block", "D Block")
 
-            progressBar.visibility = View.VISIBLE
-            btnSubmit.isEnabled = false
+        val catAdapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, categories)
+        spinnerCategory.setAdapter(catAdapter)
 
-            if (imageUri != null) {
-                uploadImageAndSubmit(title, description)
+        val blockAdapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, blocks)
+        spinnerBlock.setAdapter(blockAdapter)
+    }
+
+    private fun validateAndSubmit() {
+        val title = etTitle.text.toString().trim()
+        val description = etComplaint.text.toString().trim()
+        val category = spinnerCategory.text.toString().trim()
+        val block = spinnerBlock.text.toString().trim()
+        val floor = etFloor.text.toString().trim()
+
+        if (title.isEmpty() || description.isEmpty() || category.isEmpty() || block.isEmpty() || floor.isEmpty()) {
+            Toast.makeText(this, "Please fill all fields", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (imageUri == null) {
+            Toast.makeText(this, "Please attach a photo evidence", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        progressBar.visibility = View.VISIBLE
+        btnSubmit.isEnabled = false
+
+        checkForDuplicates(title, description) { isDuplicate ->
+            if (isDuplicate) {
+                progressBar.visibility = View.GONE
+                btnSubmit.isEnabled = true
+                Toast.makeText(this, "Duplicate complaint detected within the last hour", Toast.LENGTH_LONG).show()
             } else {
-                submitComplaint(title, description, "")
+                uploadImageAndSubmit(title, description, category, block, floor)
             }
         }
     }
 
-    private fun uploadImageAndSubmit(title: String, description: String) {
+    private fun checkForDuplicates(title: String, description: String, callback: (Boolean) -> Unit) {
+        val userId = auth.currentUser?.uid ?: return callback(false)
+        val oneHourAgo = System.currentTimeMillis() - (3600 * 1000)
+
+        db.collection("complaints")
+            .whereEqualTo("studentId", userId)
+            .whereGreaterThan("timestamp", oneHourAgo)
+            .get()
+            .addOnSuccessListener { documents ->
+                for (doc in documents) {
+                    val existingTitle = doc.getString("title") ?: ""
+                    val existingDesc = doc.getString("description") ?: ""
+                    if (existingTitle.equals(title, true) || existingDesc.equals(description, true)) {
+                        callback(true)
+                        return@addOnSuccessListener
+                    }
+                }
+                callback(false)
+            }
+            .addOnFailureListener {
+                callback(false)
+            }
+    }
+
+    private fun uploadImageAndSubmit(title: String, description: String, category: String, block: String, floor: String) {
         val fileName = "complaints/${UUID.randomUUID()}.jpg"
         val ref = storage.reference.child(fileName)
 
         ref.putFile(imageUri!!)
             .addOnSuccessListener {
                 ref.downloadUrl.addOnSuccessListener { uri ->
-                    submitComplaint(title, description, uri.toString())
+                    submitComplaint(title, description, category, block, floor, uri.toString())
                 }
             }
             .addOnFailureListener {
                 progressBar.visibility = View.GONE
-                findViewById<Button>(R.id.btnSubmit).isEnabled = true
+                btnSubmit.isEnabled = true
                 Toast.makeText(this, "Image Upload Failed: ${it.message}", Toast.LENGTH_SHORT).show()
             }
     }
 
-    private fun submitComplaint(title: String, description: String, imageUrl: String) {
+    private fun submitComplaint(title: String, description: String, category: String, block: String, floor: String, imageUrl: String) {
         val complaintId = UUID.randomUUID().toString()
-        val complaintData = hashMapOf(
-            "id" to complaintId,
-            "studentId" to auth.currentUser?.uid,
-            "studentName" to studentName,
-            "studentRollNo" to studentRollNo,
-            "studentEmail" to (auth.currentUser?.email ?: ""),
-            "studentPhone" to studentPhone,
-            "title" to title,
-            "description" to description,
-            "status" to "Pending",
-            "timestamp" to System.currentTimeMillis(),
-            "imageUrl" to imageUrl
+        val complaint = Complaint(
+            id = complaintId,
+            studentId = auth.currentUser?.uid ?: "",
+            studentName = studentName,
+            studentRollNo = studentRollNo,
+            studentEmail = auth.currentUser?.email ?: "",
+            studentPhone = studentPhone,
+            title = title,
+            description = description,
+            category = category,
+            block = block,
+            floor = floor,
+            status = "NOT_SEEN",
+            timestamp = System.currentTimeMillis(),
+            imageUrl = imageUrl
         )
 
         db.collection("complaints").document(complaintId)
-            .set(complaintData)
+            .set(complaint)
             .addOnSuccessListener {
                 progressBar.visibility = View.GONE
                 Toast.makeText(this, "Complaint Submitted Successfully", Toast.LENGTH_SHORT).show()
@@ -129,10 +196,11 @@ class CreateComplaintActivity : AppCompatActivity() {
             }
             .addOnFailureListener {
                 progressBar.visibility = View.GONE
-                findViewById<Button>(R.id.btnSubmit).isEnabled = true
+                btnSubmit.isEnabled = true
                 Toast.makeText(this, "Error: ${it.message}", Toast.LENGTH_SHORT).show()
             }
     }
+
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)

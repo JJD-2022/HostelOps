@@ -39,6 +39,11 @@ class AdminSignupActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            if (!email.endsWith(".psgtech.ac.in")) {
+                Toast.makeText(this, "Please use your institutional email (...@psgtech.ac.in)", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
             auth.createUserWithEmailAndPassword(email, pass)
                 .addOnSuccessListener {
                     val user = auth.currentUser!!

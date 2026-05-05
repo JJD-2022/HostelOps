@@ -13,7 +13,7 @@ import com.example.hostelops.R
 import com.example.hostelops.auth.role.RoleSelectionActivity
 import com.example.hostelops.settings.SettingsActivity
 import com.example.hostelops.student.AnnouncementsActivity
-import com.example.hostelops.student.Complaint
+import com.example.hostelops.model.Complaint
 import com.example.hostelops.student.ComplaintAdapter
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.imageview.ShapeableImageView
@@ -100,6 +100,28 @@ class AdminDashboardActivity : AppCompatActivity() {
         rvRecentComplaints.adapter = adapter
 
         fetchRecentComplaints()
+        fetchAnalytics()
+    }
+
+    private fun fetchAnalytics() {
+        val tvTotal = findViewById<TextView>(R.id.tvTotalComplaints)
+        val tvResolved = findViewById<TextView>(R.id.tvResolvedComplaints)
+
+        db.collection("complaints").addSnapshotListener { value, error ->
+            if (error != null) return@addSnapshotListener
+            
+            val total = value?.size() ?: 0
+            var resolved = 0
+            
+            value?.documents?.forEach { doc ->
+                if (doc.getString("status") == "RESOLVED") {
+                    resolved++
+                }
+            }
+            
+            tvTotal.text = total.toString()
+            tvResolved.text = resolved.toString()
+        }
     }
 
     private fun setupUserDataListener() {

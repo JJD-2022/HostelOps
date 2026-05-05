@@ -53,6 +53,11 @@ class StudentSignupActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            if (!email.endsWith(".psgtech.ac.in")) {
+                Toast.makeText(this, "Please use your institutional email (...@psgtech.ac.in)", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
             auth.createUserWithEmailAndPassword(email, pass)
                 .addOnSuccessListener {
                     val user = auth.currentUser
@@ -106,6 +111,13 @@ class StudentSignupActivity : AppCompatActivity() {
                 auth.signInWithCredential(credential)
                     .addOnSuccessListener {
                         val user = auth.currentUser!!
+                        val email = user.email ?: ""
+
+                        if (!email.endsWith(".psgtech.ac.in")) {
+                            auth.signOut()
+                            Toast.makeText(this, "Access restricted to institutional email (...@psgtech.ac.in)", Toast.LENGTH_LONG).show()
+                            return@addOnSuccessListener
+                        }
 
                         val map = hashMapOf(
                             "uid" to user.uid,

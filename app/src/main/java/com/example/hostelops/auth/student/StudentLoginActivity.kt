@@ -50,6 +50,11 @@ class StudentLoginActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            if (!email.endsWith(".psgtech.ac.in")) {
+                Toast.makeText(this, "Please use your institutional email (...@psgtech.ac.in)", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
             auth.signInWithEmailAndPassword(email, pass)
                 .addOnSuccessListener {
                     checkUserRoleAndLogin(auth.currentUser?.uid ?: "")
@@ -110,6 +115,12 @@ class StudentLoginActivity : AppCompatActivity() {
                         val user = auth.currentUser!!
                         val email = user.email ?: ""
                         
+                        if (!email.endsWith(".psgtech.ac.in")) {
+                            auth.signOut()
+                            Toast.makeText(this, "Access restricted to institutional email (...@psgtech.ac.in)", Toast.LENGTH_LONG).show()
+                            return@addOnSuccessListener
+                        }
+
                         val rollNo = if (email.contains("@")) email.split("@")[0] else ""
 
                         db.collection("users").document(user.uid).get()
