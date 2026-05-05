@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.example.hostelops">
+
+    <!-- 🌐 INTERNET (Firebase required) -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
+    <application
+        android:allowBackup="true"
+        android:icon="@drawable/placeholder"
+        android:label="HostelOps"
+        android:roundIcon="@drawable/placeholder"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.HostelOps">
+
+        <!-- 🔥 ROLE SELECTION (LAUNCHER) -->
+        <activity
+            android:name=".auth.role.RoleSelectionActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 🎓 STUDENT AUTH -->
+        <activity android:name=".auth.student.StudentLoginActivity" />
+        <activity android:name=".auth.student.StudentSignupActivity" />
+
+        <!-- 🧑‍💼 STAFF AUTH -->
+        <activity android:name=".auth.staff.StaffLoginActivity" />
+        <activity android:name=".auth.staff.StaffSignupActivity" />
+
+        <!-- 👑 ADMIN AUTH -->
+        <activity android:name=".auth.admin.AdminLoginActivity" />
+        <activity android:name=".auth.admin.AdminSignupActivity" />
+
+        <!-- 🎓 STUDENT FEATURES -->
+        <activity android:name=".student.StudentHomeActivity" />
+        <activity android:name=".student.StudentProfileActivity" />
+        <activity android:name=".student.CreateComplaintActivity" />
+        <activity android:name=".student.ViewComplaintsActivity" />
+        <activity android:name=".student.AnnouncementsActivity" />
+
+        <!-- 🧑‍💼 STAFF FEATURES -->
+        <activity android:name=".staff.StaffHomeActivity" />
+        <activity android:name=".staff.StaffProfileActivity" />
+
+        <!-- 👑 ADMIN FEATURES -->
+        <activity android:name=".admin.AdminDashboardActivity" />
+        <activity android:name=".admin.AdminProfileActivity" />
+        <activity android:name=".admin.ManageUsersActivity" />
+        <activity android:name=".admin.PostAnnouncementActivity" />
+
+        <!-- 🛠 SHARED FEATURES -->
+        <activity android:name=".auth.profile.EditProfileActivity" />
+        <activity android:name=".settings.SettingsActivity" />
+
+    </application>
+
+</manifest>

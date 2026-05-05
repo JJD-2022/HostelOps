@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "1014218315442",
+    "project_id": "hostelops-c1182",
+    "storage_bucket": "hostelops-c1182.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1014218315442:android:2be1310e60c83eca779bab",
+        "android_client_info": {
+          "package_name": "com.example.hostelops"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1014218315442-1oauauji2hd5opcskko9eeik3qefuth8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.hostelops",
+            "certificate_hash": "be60fb34f6b47a95cbacc8c77ee5f64ac4b2d6d0"
+          }
+        },
+        {
+          "client_id": "1014218315442-v1lr1f9j0cbmk7quesotvfa42qint9e3.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB3Cv8bOIYh-K83cYE4OkODEs_TUYnjRlI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1014218315442-v1lr1f9j0cbmk7quesotvfa42qint9e3.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
